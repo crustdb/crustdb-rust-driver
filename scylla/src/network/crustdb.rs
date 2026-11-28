@@ -1,3 +1,4 @@
+// Added by CRustDB; licensed like the rest of this crate (MIT OR Apache-2.0).
 //! Advisory CRustDB executor routing, independent of the physical Scylla pool.
 
 use std::collections::HashMap;

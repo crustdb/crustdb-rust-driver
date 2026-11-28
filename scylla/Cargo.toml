@@ -1,10 +1,11 @@
+# Modified by CRustDB: package renamed for the CRustDB fork.
 [package]
-name = "scylla"
+name = "crustdb-driver"
 version = "1.6.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Async CQL driver for Rust, optimized for ScyllaDB, fully compatible with Apache Cassandra™"
-repository = "https://github.com/scylladb/scylla-rust-driver"
+repository = "https://github.com/crustdb/crustdb-rust-driver"
 readme = "../README.md"
 keywords = ["database", "scylla", "scylladb", "cql", "cassandra"]
 categories = ["database"]
@@ -25,6 +26,11 @@ unexpected_cfgs = { level = "warn", check-cfg = [
     'cfg(scylla_unstable)',
     'cfg(cassandra_tests)',
 ] }
+
+# The library keeps its upstream crate name so the fork's own code, tests
+# and examples stay unchanged; consumers rename it (e.g. `crustdb_driver`).
+[lib]
+name = "scylla"
 
 [[bench]]
 name = "benchmark"
@@ -84,7 +90,7 @@ unstable-client-routes = []
 ###########################
 # Main, public dependencies
 ###########################
-scylla-cql = { version = "1.6.0", path = "../scylla-cql" }
+scylla-cql = { package = "crustdb-driver-cql", version = "1.6.0", path = "../scylla-cql" }
 tokio = { version = "1.40", features = [
     "net",
     "time",

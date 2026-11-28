@@ -1,3 +1,4 @@
+// Modified by CRustDB: CRUSTDB_SHARDING negotiation, P/E hints and pooled-connection metrics.
 use super::crustdb;
 use super::tls::{TlsConfig, TlsProvider};
 use crate::authentication::AuthenticatorProvider;

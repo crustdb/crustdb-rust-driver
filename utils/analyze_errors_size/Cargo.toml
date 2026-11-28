@@ -9,7 +9,7 @@ build = "build.rs"
 syn = { version = "2", features = ["full", "visit"] }
 
 [dependencies]
-scylla = { path = "../../scylla" }
+scylla = { package = "crustdb-driver", path = "../../scylla" }
 
 [package.metadata.cargo-semver-checks.lints]
 workspace = true

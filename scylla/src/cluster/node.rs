@@ -1,3 +1,4 @@
+// Modified by CRustDB: effective (E) versus physical (P) shard counts for the CRUSTDB_SHARDING extension.
 use itertools::Itertools;
 use tokio::net::{ToSocketAddrs, lookup_host};
 use tracing::warn;

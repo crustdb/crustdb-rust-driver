@@ -1,3 +1,4 @@
+// Modified by CRustDB: a Clippy `expect` relaxed to `allow` for newer toolchains.
 //! This module contains various errors which can be returned by [`Session`](crate::client::session::Session).
 
 use std::error::Error;

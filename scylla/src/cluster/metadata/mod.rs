@@ -1,3 +1,4 @@
+// Modified by CRustDB: a Clippy `expect` relaxed to `allow` for newer toolchains.
 //! This module holds entities that represent the cluster metadata,
 //! which includes:
 //! - topology metadata:

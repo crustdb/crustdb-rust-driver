@@ -11,7 +11,7 @@ futures = "0.3.6"
 openssl = "0.10.70"
 rustyline = "16"
 rustyline-derive = "0.11"
-scylla = { path = "../scylla", features = [
+scylla = { package = "crustdb-driver", path = "../scylla", features = [
     "openssl-010",
     "rustls-023",
     "chrono-04",

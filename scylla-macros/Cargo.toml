@@ -1,15 +1,17 @@
+# Modified by CRustDB: package renamed for the CRustDB fork.
 [package]
-name = "scylla-macros"
+name = "crustdb-driver-macros"
 version = "1.6.0"
 edition = "2024"
 rust-version = "1.88"
 description = "proc macros for the ScyllaDB async CQL driver"
-repository = "https://github.com/scylladb/scylla-rust-driver"
+repository = "https://github.com/crustdb/crustdb-rust-driver"
 readme = "../README.md"
 categories = ["database"]
 license = "MIT OR Apache-2.0"
 
 [lib]
+name = "scylla_macros"
 proc-macro = true
 
 [package.metadata."docs.rs"]
@@ -27,8 +29,8 @@ unreachable_pub = "warn"
 missing-docs = "warn"
 
 [dev-dependencies]
-scylla = { path = "../scylla" }
-scylla-cql = { path = "../scylla-cql" }
+scylla = { package = "crustdb-driver", path = "../scylla" }
+scylla-cql = { package = "crustdb-driver-cql", path = "../scylla-cql" }
 
 [package.metadata.cargo-semver-checks.lints]
 workspace = true

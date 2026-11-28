@@ -1,3 +1,4 @@
+// Modified by CRustDB: adds the `crustdb` module (CRUSTDB_SHARDING extension).
 //! This module holds entities that represent connections to the cluster
 //! and management over those connections (connection pooling).
 //! This includes two main abstractions:

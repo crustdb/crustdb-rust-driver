@@ -1,3 +1,4 @@
+// Modified by CRustDB: Clippy `expect` attributes relaxed to `allow` for newer toolchains.
 //! Partitioners are algorithms that can compute token for a given partition key,
 //! ultimately allowing optimised routing of requests (such that a request is routed
 //! to replicas, which are nodes and shards that really own the data the request concerns).

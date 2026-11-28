@@ -5,14 +5,20 @@
 ## CRustDB fork
 
 This repository is the CRustDB fork of the ScyllaDB Rust driver. It is based on
-upstream release `v1.6.0` (revision `33517599c1d4fcee899fe4fd40b1bfbd6bcb730e`)
-and keeps the package names and versions (`scylla`, `scylla-cql` and
-`scylla-macros` 1.6.0), so a project uses it through a Cargo patch:
+upstream release `v1.6.0` (revision `33517599c1d4fcee899fe4fd40b1bfbd6bcb730e`).
+Its packages are renamed `crustdb-driver`, `crustdb-driver-cql` and
+`crustdb-driver-macros` (version 1.6.0); the library crates keep their
+upstream names inside this repository, so its own code, tests and examples are
+unchanged. A project depends on it under a name of its choice:
 
 ```toml
-[patch.crates-io]
-scylla = { git = "https://github.com/crustdb/crustdb-rust-driver", tag = "v1.6.0-crustdb.1" }
+[dependencies]
+crustdb_driver = { package = "crustdb-driver", git = "https://github.com/crustdb/crustdb-rust-driver", tag = "v1.6.0-crustdb.2" }
 ```
+
+Files changed by CRustDB carry a `Modified by CRustDB` notice. The driver stays
+available under the upstream terms, MIT OR Apache-2.0 (`LICENSE-MIT`,
+`LICENSE-APACHE`).
 
 The fork adds version one of the `CRUSTDB_SHARDING` extension. A CRustDB node
 advertises its physical shard count P in the usual sharding fields of
