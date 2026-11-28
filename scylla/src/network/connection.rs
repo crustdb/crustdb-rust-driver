@@ -1,3 +1,4 @@
+use super::crustdb;
 use super::tls::{TlsConfig, TlsProvider};
 use crate::authentication::AuthenticatorProvider;
 use crate::client::Compression;
@@ -102,8 +103,22 @@ pub(crate) struct Connection {
     config: HostConnectionConfig,
     features: ConnectionFeatures,
     router_handle: Arc<RouterHandle>,
+    #[cfg(feature = "metrics")]
+    metrics_lifetime: Option<ConnectionMetrics>,
     #[cfg(test)]
     socket: socket2::Socket,
+}
+
+/// Count a pooled connection until its last owner releases it, including retired pools.
+#[cfg(feature = "metrics")]
+struct ConnectionMetrics(Arc<crate::observability::metrics::Metrics>);
+
+#[cfg(feature = "metrics")]
+impl Drop for ConnectionMetrics {
+    /// Release the pooled connection count on every close and replacement path.
+    fn drop(&mut self) {
+        self.0.dec_total_connections();
+    }
 }
 
 struct RouterHandle {
@@ -173,6 +188,7 @@ pub(crate) struct ConnectionFeatures {
     shard_info: Option<ShardInfo>,
     shard_aware_port: Option<u16>,
     protocol_features: ProtocolFeatures,
+    crustdb: bool,
 }
 
 type RequestId = u64;
@@ -333,6 +349,7 @@ impl ConnectionConfig {
             keepalive_timeout: self.keepalive_timeout,
             tablet_sender: self.tablet_sender.clone(),
             identity: self.identity.clone(),
+            crustdb: Arc::default(),
         }
     }
 }
@@ -342,6 +359,7 @@ impl ConnectionConfig {
 /// Created from [ConnectionConfig] using [ConnectionConfig::to_host_connection_config].
 #[derive(Clone)]
 pub(crate) struct HostConnectionConfig {
+    pub(super) crustdb: Arc<crustdb::Sharding>,
     pub(crate) local_ip_address: Option<IpAddr>,
     pub(crate) shard_aware_local_port_range: ShardAwarePortRange,
     pub(crate) compression: Option<Compression>,
@@ -372,6 +390,7 @@ pub(crate) struct HostConnectionConfig {
 impl Default for HostConnectionConfig {
     fn default() -> Self {
         Self {
+            crustdb: Arc::default(),
             local_ip_address: None,
             shard_aware_local_port_range: ShardAwarePortRange::EPHEMERAL_PORT_RANGE,
             compression: None,
@@ -450,6 +469,13 @@ struct CachedMetadataParameters<'statement> {
 }
 
 impl Connection {
+    /// Bind successful pool-opening metrics to this connection's lifetime.
+    #[cfg(feature = "metrics")]
+    pub(crate) fn track_pool_metrics(&mut self, metrics: Arc<crate::observability::metrics::Metrics>) {
+        metrics.inc_total_connections();
+        self.metrics_lifetime = Some(ConnectionMetrics(metrics));
+    }
+
     // Returns new connection and ErrorReceiver which can be used to wait for a fatal error
     /// Opens a connection and makes it ready to send/receive CQL frames on it,
     /// but does not yet send any frames (no OPTIONS/STARTUP handshake nor REGISTER requests).
@@ -528,6 +554,8 @@ impl Connection {
             features: Default::default(),
             connect_address,
             router_handle,
+            #[cfg(feature = "metrics")]
+            metrics_lifetime: None,
             #[cfg(test)]
             socket,
         };
@@ -1454,6 +1482,15 @@ impl Connection {
             cached_metadata,
         )?;
 
+        if self.features.crustdb
+            && let Some(hint) = response
+                .custom_payload
+                .as_ref()
+                .and_then(|payload| payload.get(crustdb::EXTENSION))
+        {
+            self.config.crustdb.observe(hint);
+        }
+
         Ok(response)
     }
 
@@ -2105,6 +2142,10 @@ pub(crate) async fn open_connection(
 
     // Parse nonstandard protocol extensions.
     let protocol_features = ProtocolFeatures::parse_from_supported(&supported.options);
+    let crustdb = config.crustdb.negotiate(
+        &supported.options,
+        shard_info.as_ref().map(|info| info.nr_shards),
+    );
 
     // At the beginning, Connection assumes no sharding and no protocol extensions;
     // now that we know them, let's turn them on in the driver.
@@ -2112,12 +2153,16 @@ pub(crate) async fn open_connection(
         shard_info,
         shard_aware_port,
         protocol_features,
+        crustdb,
     };
     connection.set_features(features);
 
     /* Prepare options that the driver opts-in in STARTUP frame. */
     let mut options = HashMap::new();
     protocol_features.add_startup_options(&mut options);
+    if crustdb {
+        options.insert(Cow::Borrowed(crustdb::EXTENSION), Cow::Borrowed("1"));
+    }
 
     // The only CQL protocol version supported by the driver.
     options.insert(

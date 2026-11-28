@@ -2,6 +2,33 @@
 
 # ScyllaDB Rust Driver
 
+## CRustDB fork
+
+This repository is the CRustDB fork of the ScyllaDB Rust driver. It is based on
+upstream release `v1.6.0` (revision `33517599c1d4fcee899fe4fd40b1bfbd6bcb730e`)
+and keeps the package names and versions (`scylla`, `scylla-cql` and
+`scylla-macros` 1.6.0), so a project uses it through a Cargo patch:
+
+```toml
+[patch.crates-io]
+scylla = { git = "https://github.com/crustdb/crustdb-rust-driver", tag = "v1.6.0-crustdb.1" }
+```
+
+The fork adds version one of the `CRUSTDB_SHARDING` extension. A CRustDB node
+advertises its physical shard count P in the usual sharding fields of
+`SUPPORTED` and its effective shard count E in `CRUSTDB_NR_SHARDS`. When the
+extension is negotiated, the driver keeps one connection pool per physical
+shard, routes tokens to the first E shards, and reads four-byte P/E hints from
+the response custom payload into a per-host P/E snapshot without copying
+response payloads. A change of E keeps every connection; a change of P wakes
+the existing pool refiller, which uses its normal refill, backoff and
+publication lifecycle, and old usable pools stay available until a new usable
+connection is published. Peers without the extension keep the ordinary
+ScyllaDB and Apache Cassandra behavior.
+
+With the `metrics` feature, the fork also counts a pooled connection for its
+whole lifetime, so connections of a retired pool stay counted until they close.
+
 [![Crates.io](https://img.shields.io/crates/v/scylla.svg)](https://crates.io/crates/scylla) [![docs.rs](https://docs.rs/scylla/badge.svg)](https://docs.rs/scylla)
 [![minimum rustc version](https://img.shields.io/badge/rustc-1.70-orange.svg)](https://crates.io/crates/scylla)
 

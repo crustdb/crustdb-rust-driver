@@ -178,6 +178,8 @@ impl Node {
     }
 
     /// Retrieves the sharder for this node, if it has one.
+    /// With the CRustDB extension this uses the effective executor count;
+    /// physical connection pooling retains the advertised Scylla shard count.
     ///
     /// If the node is disabled (i.e., it has no connection pool),
     /// or the node is not sharded (i.e., it's not a ScyllaDB node), this will return `None`.
@@ -186,6 +188,12 @@ impl Node {
     /// this means it's not a ScyllaDB node.
     pub fn sharder(&self) -> Option<Sharder> {
         self.pool.as_ref()?.sharder()
+    }
+
+    /// Return the physical Scylla pool width P, independently of effective routing E.
+    /// Disabled and unsharded nodes return `None`.
+    pub fn physical_shard_count(&self) -> Option<u16> {
+        self.pool.as_ref()?.physical_shard_count()
     }
 
     /// Get a connection targetting the given shard

@@ -241,9 +241,9 @@ impl std::str::FromStr for ColumnKind {
 /// This specifies how data is replicated across the cluster.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-// Check triggers because all variants end with "Strategy".
+// Preserve the upstream public variant names across Clippy versions.
 // TODO(2.0): Remove the "Strategy" postfix from variants.
-#[expect(clippy::enum_variant_names)]
+#[allow(clippy::enum_variant_names)]
 pub enum Strategy {
     /// _Deprecated in ScyllaDB._
     /// **Use only for a single datacenter and one rack.**

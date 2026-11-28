@@ -29,7 +29,7 @@ pub enum PartitionerName {
     // as one word and written in UpperCamelCase. In this case the variant should
     // be Cdc.
     // TODO(2.0): Rename variant to Cdc.
-    #[expect(clippy::upper_case_acronyms)]
+    #[allow(clippy::upper_case_acronyms)]
     CDC,
 }
 
@@ -71,7 +71,7 @@ pub enum PartitionerHasherAny {
     // be Cdc.
     // TODO(2.0): Rename variant to Cdc.
     // TODO(2.0): Rename CDCPartitionerHasher to CdcPartitionerHasher
-    #[expect(clippy::upper_case_acronyms)]
+    #[allow(clippy::upper_case_acronyms)]
     CDC(CDCPartitionerHasher),
 }
 

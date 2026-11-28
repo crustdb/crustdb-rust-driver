@@ -5,6 +5,7 @@
 //! - NodeConnectionPool - a manager that keeps a desired number of connections opened to each shard.
 
 mod connection;
+mod crustdb;
 
 pub(crate) use connection::open_connection;
 

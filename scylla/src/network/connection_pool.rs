@@ -186,6 +186,7 @@ impl std::fmt::Debug for PoolConnections {
 
 #[derive(Clone)]
 pub(crate) struct NodeConnectionPool {
+    crustdb: Arc<super::crustdb::Sharding>,
     conns: Arc<ArcSwap<MaybePoolConnections>>,
     use_keyspace_request_sender: mpsc::Sender<UseKeyspaceRequest>,
     _refiller_handle: Arc<RemoteHandle<()>>,
@@ -225,6 +226,7 @@ impl NodeConnectionPool {
         let pool_updated_notify = Arc::new(Notify::new());
 
         let (host_pool_config, host_reconnect_policy) = pool_config.to_host_pool_config(&endpoint);
+        let crustdb = host_pool_config.connection_config.crustdb.clone();
 
         let arced_endpoint = Arc::new(RwLock::new(endpoint));
 
@@ -245,6 +247,7 @@ impl NodeConnectionPool {
         tokio::spawn(fut);
 
         Self {
+            crustdb,
             conns,
             use_keyspace_request_sender,
             _refiller_handle: Arc::new(refiller_handle),
@@ -270,7 +273,16 @@ impl NodeConnectionPool {
     pub(crate) fn sharder(&self) -> Option<Sharder> {
         self.with_connections(|pool_conns| match pool_conns {
             PoolConnections::NotSharded(_) => None,
-            PoolConnections::Sharded { sharder, .. } => Some(sharder.clone()),
+            PoolConnections::Sharded { sharder, .. } => Some(self.crustdb.route(sharder)),
+        })
+        .unwrap_or(None)
+    }
+
+    /// Expose physical connection topology without applying the advisory E prefix.
+    pub(crate) fn physical_shard_count(&self) -> Option<u16> {
+        self.with_connections(|connections| match connections {
+            PoolConnections::NotSharded(_) => None,
+            PoolConnections::Sharded { sharder, .. } => Some(sharder.nr_shards.get()),
         })
         .unwrap_or(None)
     }
@@ -311,7 +323,8 @@ impl NodeConnectionPool {
                 sharder,
                 connections,
             } => {
-                let shard: u16 = rand::rng().random_range(0..sharder.nr_shards.get());
+                let shard: u16 =
+                    rand::rng().random_range(0..self.crustdb.route(sharder).nr_shards.get());
                 Self::connection_for_shard_helper(shard, sharder.nr_shards, connections.as_slice())
             }
         })
@@ -576,14 +589,20 @@ impl PoolRefiller {
 
         let mut next_refill_time = tokio::time::Instant::now();
         let mut refill_scheduled = true;
+        let crustdb = self.pool_config.connection_config.crustdb.clone();
 
         loop {
             tokio::select! {
                 _ = tokio::time::sleep_until(next_refill_time), if refill_scheduled => {
                     self.had_error_since_last_refill = false;
                     self.start_filling();
+                    if !self.is_filling() && crustdb.needs_refresh(self.sharder.as_ref()) {
+                        self.start_opening_connection(None);
+                    }
                     refill_scheduled = false;
                 }
+
+                _ = crustdb.changed.notified() => {}
 
                 evt = self.ready_connections.select_next_some(), if !self.ready_connections.is_empty() => {
                     self.handle_ready_connection(evt);
@@ -623,7 +642,10 @@ impl PoolRefiller {
             );
 
             // Schedule refilling here
-            if !refill_scheduled && self.need_filling() {
+            if !refill_scheduled
+                && (self.need_filling()
+                    || (!self.is_filling() && crustdb.needs_refresh(self.sharder.as_ref())))
+            {
                 if self.had_error_since_last_refill {
                     self.refill_delay_strategy.on_fill_error();
                 } else {
@@ -886,9 +908,9 @@ impl PoolRefiller {
         #[cfg(feature = "metrics")]
         let count_in_metrics = {
             let metrics = Arc::clone(&self.metrics);
-            move |connect_result: &Result<_, ConnectionError>| {
-                if connect_result.is_ok() {
-                    metrics.inc_total_connections();
+            move |connect_result: &mut Result<(Connection, ErrorReceiver), ConnectionError>| {
+                if let Ok((connection, _)) = connect_result {
+                    connection.track_pool_metrics(Arc::clone(&metrics));
                 } else if let Err(ConnectionError::ConnectTimeout) = &connect_result {
                     metrics.inc_connection_timeouts();
                 }
@@ -901,7 +923,8 @@ impl PoolRefiller {
                     endpoint.set_port(port);
                     endpoint
                 };
-                let result = open_connection_to_shard_aware_port(
+                #[cfg_attr(not(feature = "metrics"), allow(unused_mut))]
+                let mut result = open_connection_to_shard_aware_port(
                     &shard_aware_endpoint,
                     shard,
                     sharder.clone(),
@@ -910,7 +933,7 @@ impl PoolRefiller {
                 .await;
 
                 #[cfg(feature = "metrics")]
-                count_in_metrics(&result);
+                count_in_metrics(&mut result);
 
                 OpenedConnectionEvent {
                     result,
@@ -921,10 +944,11 @@ impl PoolRefiller {
             .boxed(),
             _ => async move {
                 let non_shard_aware_endpoint = endpoint;
-                let result = open_connection(&non_shard_aware_endpoint, None, &cfg).await;
+                #[cfg_attr(not(feature = "metrics"), allow(unused_mut))]
+                let mut result = open_connection(&non_shard_aware_endpoint, None, &cfg).await;
 
                 #[cfg(feature = "metrics")]
-                count_in_metrics(&result);
+                count_in_metrics(&mut result);
 
                 OpenedConnectionEvent {
                     result,
@@ -1068,8 +1092,6 @@ impl PoolRefiller {
             match maybe_idx {
                 Some(idx) => {
                     v.swap_remove(idx);
-                    #[cfg(feature = "metrics")]
-                    self.metrics.dec_total_connections();
                     true
                 }
                 None => false,
