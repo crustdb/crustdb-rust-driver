@@ -1,3 +1,4 @@
+# Modified by CRustDB: depends on the renamed crustdb-driver packages.
 [package]
 name = "scylla-proxy"
 version = "0.0.6"

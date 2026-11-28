@@ -1,3 +1,4 @@
+# Modified by CRustDB: depends on the renamed crustdb-driver packages.
 [package]
 edition = "2024"
 name = "find_stale_test_keyspaces"
